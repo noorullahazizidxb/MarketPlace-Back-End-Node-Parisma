@@ -226,6 +226,8 @@ src/
 | `BLOG_DEFAULT_EXPIRY_DAYS` | `90` | Days a blog stays active after approval |
 | `NOTIFY_BLOG_OWNER_TO_RENEW_DAYS` | `7` | Days before blog expiry to start sending daily renewal reminders |
 
+Seeded listings, blogs and stories carry `seededAt` (null means real user content). Every cleanup path — the Vercel cron inline cleanup, `cleanupService`, and the moderation, content, status, renewal-cleanup, renewal-reminder and blog-expiry workers — skips a seeded row until 365 days after `seededAt`, including the reminders sent before a delete. After that, the rules above apply. Real user content is unaffected. The rule lives in `src/lib/seedRetention.js`, and the where-clauses in `src/lib/cleanupCriteria.js`.
+
 ### Scheduled Job Times (HH:mm 24h)
 
 | Variable | Default | Queue |

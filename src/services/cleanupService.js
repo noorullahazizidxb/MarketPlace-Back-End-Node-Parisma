@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { storage } from '../utils/storage.js';
 import { logger } from '../utils/logger.js';
+import { staleListingsWhere, unapprovedListingsWhere } from '../lib/cleanupCriteria.js';
 
 export const cleanupService = {
   /** Create audit log + owner notification, then delete files and the listing row. */
@@ -53,11 +54,9 @@ export const cleanupService = {
     } catch (e) { /* filesystem failure is non-fatal */ }
   },
 
-  /** Delete all non-APPROVED listings created before cutoffDate. */
-  async purgeUnapprovedOlderThan(cutoffDate) {
-    const toDelete = await prisma.listing.findMany({
-      where: { status: { not: 'APPROVED' }, createdAt: { lt: cutoffDate } }
-    });
+  /** Delete all non-APPROVED listings created before cutoffDate, sparing seeds inside retention. */
+  async purgeUnapprovedOlderThan(cutoffDate, now = new Date()) {
+    const toDelete = await prisma.listing.findMany({ where: unapprovedListingsWhere(cutoffDate, now) });
 
     for (const listing of toDelete) {
       await this.deleteListingWithAudit(listing, 'AUTO_DELETE_UNAPPROVED', 'AUTO_DELETE_UNAPPROVED');
@@ -66,11 +65,9 @@ export const cleanupService = {
     return toDelete.length;
   },
 
-  /** Delete listings that are in non-pending/non-approved statuses (stale states). */
-  async purgeStaleListing() {
-    const toDelete = await prisma.listing.findMany({
-      where: { status: { notIn: ['PENDING', 'APPROVED'] } }
-    });
+  /** Delete listings in non-pending/non-approved statuses (stale states), sparing seeds inside retention. */
+  async purgeStaleListing(now = new Date()) {
+    const toDelete = await prisma.listing.findMany({ where: staleListingsWhere(now) });
 
     for (const listing of toDelete) {
       await this.deleteListingWithAudit(listing, 'AUTO_DAILY_PURGE', 'AUTO_DAILY_PURGE');

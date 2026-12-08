@@ -7,6 +7,7 @@ import { cleanupService } from '../services/cleanupService.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { storage } from '../utils/storage.js';
 import { runtimeSummary } from '../lib/runtime.js';
+import { oldOrExpiredBlogsWhere, oldStoriesWhere } from '../lib/cleanupCriteria.js';
 
 const router = Router();
 
@@ -20,17 +21,19 @@ function allowCronOrAdmin(req, res, next) {
   return requireAdmin(req, res, next);
 }
 
+// Seeded listings, stories and blogs are skipped until their retention ends (src/lib/seedRetention.js).
 async function runInlineCleanup() {
-  const unapprovedCutoff = new Date();
+  const now = new Date();
+  const unapprovedCutoff = new Date(now);
   unapprovedCutoff.setDate(unapprovedCutoff.getDate() - (config.retention.unapprovedDays || 2));
-  const unapproved = await cleanupService.purgeUnapprovedOlderThan(unapprovedCutoff);
+  const unapproved = await cleanupService.purgeUnapprovedOlderThan(unapprovedCutoff, now);
 
-  const contentCutoff = new Date();
+  const contentCutoff = new Date(now);
   contentCutoff.setDate(contentCutoff.getDate() - (config.retention.contentCleanupDays || 30));
   let stories = 0;
   let blogs = 0;
   try {
-    const oldStories = await prisma.story.findMany({ where: { createdAt: { lt: contentCutoff } }, select: { id: true } });
+    const oldStories = await prisma.story.findMany({ where: oldStoriesWhere(contentCutoff, now), select: { id: true } });
     for (const s of oldStories) {
       try { await prisma.story.delete({ where: { id: s.id } }); } catch { /* ignore */ }
       try { await storage.deleteDirectory(`uploads/stories/${s.id}`); } catch { /* ignore */ }
@@ -40,15 +43,7 @@ async function runInlineCleanup() {
     logger.warn({ err: e?.message }, 'Story cleanup failed');
   }
   try {
-    const oldBlogs = await prisma.blog.findMany({
-      where: {
-        OR: [
-          { createdAt: { lt: contentCutoff } },
-          { expiresAt: { lte: new Date() } },
-        ],
-      },
-      select: { id: true },
-    });
+    const oldBlogs = await prisma.blog.findMany({ where: oldOrExpiredBlogsWhere(contentCutoff, now), select: { id: true } });
     for (const b of oldBlogs) {
       try { await prisma.blog.delete({ where: { id: b.id } }); } catch { /* ignore */ }
       try { await storage.deleteDirectory(`uploads/blogs/${b.id}`); } catch { /* ignore */ }

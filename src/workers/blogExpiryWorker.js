@@ -12,6 +12,8 @@
  *    Find blogs where expiresAt <= now.
  *    Hard-delete the blog along with all its comments, and any uploaded files.
  *    Notify the owner that the blog was automatically removed.
+ *
+ * Seeded blogs inside their retention window are skipped by both phases.
  */
 
 import { createRequire } from 'module';
@@ -22,6 +24,7 @@ import { config } from '../config/index.js';
 import { prisma } from '../config/prisma.js';
 import { logger } from '../utils/logger.js';
 import { emitToUser } from '../websocket/socket.js';
+import { blogsExpiringWhere, expiredBlogsWhere } from '../lib/cleanupCriteria.js';
 
 const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null, lazyConnect: false });
 
@@ -33,13 +36,7 @@ export const blogExpiryWorker = new Worker('blog-expiry', async (job) => {
   const notifyThreshold = new Date(now.getTime() + notifyDays * 24 * 60 * 60 * 1000);
 
   const approachingExpiry = await prisma.blog.findMany({
-    where: {
-      status: 'APPROVED',
-      expiresAt: {
-        gt: now,
-        lte: notifyThreshold,
-      },
-    },
+    where: blogsExpiringWhere(now, notifyThreshold),
     select: { id: true, title: true, authorId: true, expiresAt: true },
   });
 
@@ -73,10 +70,8 @@ export const blogExpiryWorker = new Worker('blog-expiry', async (job) => {
 
   // ─── Phase 2: Delete blogs that have reached their expiry date ─────────────
   const expiredBlogs = await prisma.blog.findMany({
-    where: {
-      expiresAt: { lte: now },
-      status: { not: 'PENDING' }, // never auto-delete pending — admin must review
-    },
+    // Pending blogs are never auto-deleted — admin must review.
+    where: expiredBlogsWhere(now),
     select: { id: true, title: true, authorId: true },
   });
 

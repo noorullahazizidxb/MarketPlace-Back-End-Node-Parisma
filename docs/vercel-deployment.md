@@ -48,6 +48,8 @@ bash scripts/prisma-migrate.sh
 npm run seed:all
 ```
 
+`seed:all` is idempotent and safe on a live database. It finds seed accounts by the seed email list, and listings, blogs and stories by title among rows those accounts own. Then it refreshes them in place or creates any that are missing (for example, blogs and stories removed by cleanup). Real user content is never matched. Each run stamps `seededAt`, sets listings to `APPROVED`, and sets listing and blog `expiresAt` to `seededAt + 365 days`. Existing accounts keep their passwords; new ones use `SEED_USER_PASSWORD`. Images are republished to the same Blob path (overwrite allowed). The run prints created / updated / unchanged counts per model.
+
 ## 3. Deploy the backend (this repo)
 
 ```bash
