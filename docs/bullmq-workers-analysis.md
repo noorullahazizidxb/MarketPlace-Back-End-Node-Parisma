@@ -336,7 +336,8 @@ flowchart TD
 | `DAILY_RENEWAL_REMINDER_TIME` | `cron.js` | HH:mm for renewal-reminder cron |
 | `BLOG_STORY_KEEP_DAYS` | `cron.js` → `contentCleanupWorker` | Days to keep blogs and stories |
 | `DAILY_BLOG_STORY_CLEANUP_TIME` | `cron.js` | HH:mm for content-cleanup cron |
-| `SEED_CLEANUP_OLDER_THAN_DAYS` | `seedAll.js` | Days threshold for one-off seed cleanup job |
+
+Seeded listings, blogs and stories carry `seededAt` (null means real user content). Every cleanup path — the Vercel cron inline cleanup, `cleanupService`, and the moderation, content, status, renewal-cleanup, renewal-reminder and blog-expiry workers — skips a seeded row until 365 days after `seededAt`, including the reminders sent before a delete. After that, the rules above apply. Real user content is unaffected. The rule lives in `src/lib/seedRetention.js`, and the where-clauses in `src/lib/cleanupCriteria.js`.
 
 > Legacy names (still accepted as fallbacks via `config/index.js`):
 > `UNAPPROVED_RETENTION_DAYS`, `RENEW_WINDOW_DAYS`, `MODERATION_CLEANUP_TIME`, `RENEWAL_CLEANUP_TIME`, `CONTENT_CLEANUP_DAYS`, `CONTENT_CLEANUP_TIME`

@@ -5,6 +5,7 @@ import IORedis from 'ioredis';
 import { config } from '../config/index.js';
 import { prisma } from '../config/prisma.js';
 import { logger } from '../utils/logger.js';
+import { expiredRenewTokensWhere, renewTokensExpiringWhere } from '../lib/cleanupCriteria.js';
 
 const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null, lazyConnect: false });
 
@@ -12,12 +13,13 @@ const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null, la
 // - finds listings whose renew token expires within next 3 days
 // - sends a notification each day for up to 3 days
 // - after 3 days from first notification, stall the listing (custom flag) and set status to DRAFT
+// Seeded listings inside their retention window are neither reminded nor drafted.
 export const renewalReminderWorker = new Worker('renewal-reminder', async (job) => {
   const now = new Date();
   const in3days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
 
   // 1. Draft any listings whose token already expired (single pass)
-  const expiredTokens = await prisma.listingRenewToken.findMany({ where: { expiresAt: { lt: now } }, include: { listing: true } });
+  const expiredTokens = await prisma.listingRenewToken.findMany({ where: expiredRenewTokensWhere(now), include: { listing: true } });
   for (const t of expiredTokens) {
     const listing = t.listing;
     if (!listing) continue;
@@ -45,7 +47,7 @@ export const renewalReminderWorker = new Worker('renewal-reminder', async (job) 
   }
 
   // 2. Send reminders for tokens expiring within 3 days (up to 3 reminders)
-  const tokensExpiringSoon = await prisma.listingRenewToken.findMany({ where: { expiresAt: { lte: in3days, gt: now } }, include: { listing: true } });
+  const tokensExpiringSoon = await prisma.listingRenewToken.findMany({ where: renewTokensExpiringWhere(now, in3days), include: { listing: true } });
   for (const t of tokensExpiringSoon) {
     const listing = t.listing;
     if (!listing) continue;

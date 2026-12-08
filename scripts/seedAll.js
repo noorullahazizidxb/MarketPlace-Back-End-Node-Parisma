@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { hashPassword } from '../src/utils/password.js';
+import { addDays, blobPutOptions, createEnsure, createSeedTally, seedLifecycle, seedOwnedWhere } from './seedHelpers.js';
 
 dotenv.config();
 
@@ -12,9 +13,18 @@ const backendRoot = process.cwd();
 const uploadsRoot = path.resolve(backendRoot, 'uploads');
 const listingImageDir = path.resolve(backendRoot, 'dummydata', 'images');
 const profileImageDir = path.resolve(backendRoot, 'dummydata', 'UserProfileImages');
-const defaultPassword = process.env.SEED_USER_PASSWORD || process.env.ADMIN_PASSWORD || 'MarketPlace@2026';
+// New seed accounts need a password from the environment; there is deliberately no built-in default.
+const seedUserPassword = process.env.SEED_USER_PASSWORD || process.env.ADMIN_PASSWORD;
 const adminEmail = process.env.ADMIN_EMAIL || 'admin@example.com';
 const adminPhone = process.env.ADMIN_PHONE || '+93700000001';
+
+// Idempotent and safe to run against production: records are found by natural keys (email,
+// slug, title among seed-owned rows) and refreshed in place or created when missing. Rows owned
+// by real users are never matched, modified or deleted.
+const runStart = new Date();
+const lifecycle = seedLifecycle(runStart);
+const tally = createSeedTally();
+const ensure = createEnsure(prisma, tally);
 
 const afghanLocations = [
   { province: 'Kabul', city: 'Kabul', district: 'Wazir Akbar Khan', addressLine: 'House 22, Street 14' },
@@ -561,6 +571,50 @@ function userAddress(location) {
   };
 }
 
+const placements = [
+  'HOME_PAGE_1ST',
+  'HOME_PAGE_2ND',
+  'HOME_PAGE_3RD',
+  'DETAIL_PAGE_1ST',
+  'DETAIL_PAGE_2ND',
+  'DETAIL_PAGE_SIDEBAR',
+];
+const adCopy = [
+  { title: 'Find Your Next Phone in Kabul — Verified Sellers Only', body: 'Browse hundreds of checked smartphones from trusted sellers across Kabul. Same-day pickup available.' },
+  { title: 'Rent Office Space in Mazar-e-Sharif — No Agent Fees', body: 'Direct listings from property owners in Balkh province. Contact sellers instantly and arrange viewings.' },
+  { title: 'Sell Your Laptop Fast — Free Listing This Week', body: 'Post your used laptop or PC for free and reach buyers in Herat, Kabul, and Jalalabad within hours.' },
+  { title: 'Best Budget Smartphones Under 8,000 AFN', body: 'Discover quality used phones with verified condition reports. IMEI-checked, tested, and ready to pick up.' },
+  { title: 'Premium Furniture Deals — Kabul & Herat Delivery', body: 'Bedroom sets, office desks, and storage solutions from verified home sellers across major cities.' },
+  { title: 'Vehicle Listings Updated Daily — Buy or Rent in Afghanistan', body: 'SUVs, sedans, and motorbikes for sale or rent. Transparent pricing, no hidden costs.' },
+  { title: 'Authentic Afghan Clothing — Direct from Local Designers', body: 'Traditional and modern fashion pieces listed by verified Afghan tailors and boutiques.' },
+  { title: 'Books at Half Price — Students Welcome', body: 'Academic, professional, and general interest books from sellers near universities and schools.' },
+  { title: 'List Your Business Products — Reach 20,000+ Buyers', body: 'Join thousands of Afghan sellers who grew their reach with Marketplace listings.' },
+  { title: 'Electronics Trade-In Program — Upgrade for Less', body: 'Trade your old device toward a newer model. Participating sellers in Kabul, Herat, and Kunduz.' },
+  { title: 'Beauty & Skincare — Sealed Stock, Verified Brands', body: 'Discover genuine beauty products with expiry verification and brand authenticity guarantee.' },
+  { title: 'House for Sale in Parwan — Flexible Payment Terms', body: 'Well-maintained residential properties with clear documentation and negotiable payment plans.' },
+  { title: 'Post Your Job Ad — Hire Local Talent Across Provinces', body: 'Reach skilled professionals in your city or province. Listings go live within one business day.' },
+  { title: 'Audio Equipment Deals — Headphones, Speakers & More', body: 'Shop verified audio gear from trusted sellers. Tested and condition-rated before listing.' },
+  { title: 'Office Supplies Priced to Clear — Kabul Stock', body: 'Desks, chairs, and stationery from office liquidations. Contact sellers for bulk pricing.' },
+  { title: 'Gaming Laptops — Benchmarks Verified by Sellers', body: 'High-performance laptops with GPU/CPU specs confirmed. In-person testing available before purchase.' },
+  { title: 'Groceries & Daily Essentials — Local Supplier Listings', body: 'Connect directly with wholesalers and small suppliers in your province for regular orders.' },
+  { title: "Children's Clothing — New Season Stock in Kabul", body: 'Ages 1–14, sized and labeled. New and like-new condition from verified children\'s wear sellers.' },
+  { title: 'Camera & Photography Equipment — Ready to Shoot', body: 'DSLRs, mirrorless cameras, lenses, and accessories from photographers upgrading their kits.' },
+  { title: 'Register Your Shop — Free Premium Account for July', body: 'Get your business profile verified and listed across all major categories at no cost this month.' },
+];
+const contactSubjects = ['generalQuestion', 'listingSupport', 'accountIssue', 'partnershipInquiry'];
+
+function buildBlogContent(topic, listing, location) {
+  return [
+    `${topic.title} matters in ${location.city} because buyers on marketplace platforms usually decide quickly when the listing looks complete and trustworthy. Strong descriptions, accurate pricing, and honest condition notes reduce friction for both sides of the transaction.`,
+    `${topic.points[0]}. ${topic.points[1]}. ${topic.points[2]}.`,
+    `For a category like ${listing.title}, the best results come from matching the image, the title, and the real pickup district. That is why every listing in this seed set includes a practical address in Afghanistan rather than placeholder geography.`,
+  ].join('\n\n');
+}
+
+function buildStoryDescription(user, listing, location) {
+  return `${user.fullName} prepared the listing for ${listing.title} from ${location.district}, ${location.city}. The seller shared accurate condition notes, a clean product image, and a clear pickup plan, which is exactly the kind of marketplace behavior the platform wants to encourage.`;
+}
+
 async function sortedFiles(dirPath) {
   try {
     return (await fs.readdir(dirPath)).sort((left, right) => left.localeCompare(right));
@@ -575,11 +629,7 @@ async function publishImage(scope, entityId, sourcePath, fileName) {
   if (token) {
     const { put } = await import('@vercel/blob');
     const data = await fs.readFile(sourcePath);
-    const blob = await put(`uploads/${scope}/${entityId}/${destinationName}`, data, {
-      access: 'public',
-      token,
-      addRandomSuffix: false,
-    });
+    const blob = await put(`uploads/${scope}/${entityId}/${destinationName}`, data, blobPutOptions(token));
     return blob.url;
   }
 
@@ -600,412 +650,255 @@ async function copyProfileImage(userId, fileName) {
   return publishImage('users', userId, path.join(profileImageDir, fileName), destinationName);
 }
 
-async function cleanupExistingData() {
-  await prisma.storyImage.deleteMany();
-  await prisma.story.deleteMany();
-  await prisma.blogComment.deleteMany();
-  await prisma.blog.deleteMany();
-  await prisma.contact.deleteMany();
-  await prisma.notificationRecipient.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.searchIndex.deleteMany();
-  await prisma.listingRenewToken.deleteMany();
-  await prisma.listingFeedback.deleteMany();
-  await prisma.listingRepresentative.deleteMany();
-  await prisma.listingImage.deleteMany();
-  await prisma.listing.deleteMany();
-  await prisma.representativeInfo.deleteMany();
-  await prisma.auditLog.deleteMany();
-  await prisma.jobRecord.deleteMany();
-  await prisma.ad.deleteMany();
-  await prisma.category.deleteMany();
-  await prisma.userRole.deleteMany();
-  await prisma.user.deleteMany();
-
-  await Promise.all([
-    fs.rm(path.join(uploadsRoot, 'users'), { recursive: true, force: true }),
-    fs.rm(path.join(uploadsRoot, 'listings'), { recursive: true, force: true }),
-    fs.rm(path.join(uploadsRoot, 'blogs'), { recursive: true, force: true }),
-    fs.rm(path.join(uploadsRoot, 'stories'), { recursive: true, force: true }),
-  ]);
+/** Keeps exactly one cover image (position 0) per seeded listing or story, pointing at `url`. */
+async function ensureCoverImage(model, ownerField, ownerId, url, alt) {
+  const where = { [ownerField]: ownerId, position: 0 };
+  return ensure(model, where, { create: { ...where, url, alt }, update: { url, alt } });
 }
 
-function buildBlogContent(topic, listing, location) {
-  return [
-    `${topic.title} matters in ${location.city} because buyers on marketplace platforms usually decide quickly when the listing looks complete and trustworthy. Strong descriptions, accurate pricing, and honest condition notes reduce friction for both sides of the transaction.`,
-    `${topic.points[0]}. ${topic.points[1]}. ${topic.points[2]}.`,
-    `For a category like ${listing.title}, the best results come from matching the image, the title, and the real pickup district. That is why every listing in this seed set includes a practical address in Afghanistan rather than placeholder geography.`,
-  ].join('\n\n');
-}
-
-function buildStoryDescription(user, listing, location) {
-  return `${user.fullName} prepared the listing for ${listing.title} from ${location.district}, ${location.city}. The seller shared accurate condition notes, a clean product image, and a clear pickup plan, which is exactly the kind of marketplace behavior the platform wants to encourage.`;
-}
-
-async function main() {
-  console.log('Seeding curated marketplace data...');
-
-  const existingListings = await prisma.listing.count();
-  if (existingListings > 0) {
-    console.log(`Seed skipped: ${existingListings} listings already exist.`);
-    return;
-  }
-
-  const passwordHash = await hashPassword(defaultPassword);
+async function seedUsers() {
+  if (!seedUserPassword) throw new Error('Set SEED_USER_PASSWORD (or ADMIN_PASSWORD) before running the seed.');
+  const passwordHash = await hashPassword(seedUserPassword);
   const profileImages = await sortedFiles(profileImageDir);
-
   const users = [];
   const representatives = [];
 
   for (let index = 0; index < userSeed.length; index += 1) {
     const source = userSeed[index];
     const location = afghanLocations[index];
-    const fullName = `${source.firstName} ${source.lastName}`.trim();
-    let createdUser = source.email
-      ? await prisma.user.findUnique({ where: { email: source.email } })
-      : null;
-
-    if (createdUser) {
-      console.log(`Keeping existing user ${source.email}`);
-    } else {
-      createdUser = await prisma.user.create({
-        data: {
-          email: source.email,
-          phone: source.phone,
-          firstName: source.firstName,
-          lastName: source.lastName,
-          fullName,
-          passwordHash,
-          contacts: {
-            phone: source.phone,
-            whatsapp: source.phone,
-            telegram: source.phone,
-          },
-          address: userAddress(location),
-          followers: [],
-          metadata: {
-            preferredLanguage: index % 2 === 0 ? 'fa' : 'en',
-            onboardingStatus: 'verified',
-            city: location.city,
-            province: location.province,
-            isSeedAccount: true,
-          },
+    // Existing accounts are reused untouched, so their passwords never change.
+    const user = await ensure('user', { email: source.email }, {
+      create: {
+        email: source.email,
+        phone: source.phone,
+        firstName: source.firstName,
+        lastName: source.lastName,
+        fullName: `${source.firstName} ${source.lastName}`.trim(),
+        passwordHash,
+        contacts: { phone: source.phone, whatsapp: source.phone, telegram: source.phone },
+        address: userAddress(location),
+        followers: [],
+        metadata: {
+          preferredLanguage: index % 2 === 0 ? 'fa' : 'en',
+          onboardingStatus: 'verified',
+          city: location.city,
+          province: location.province,
+          isSeedAccount: true,
         },
-      });
-    }
+      },
+    });
 
-    if (profileImages.length > 0 && !createdUser.photo) {
-      const photo = await copyProfileImage(createdUser.id, profileImages[index % profileImages.length]);
-      await prisma.user.update({ where: { id: createdUser.id }, data: { photo } });
-      createdUser.photo = photo;
+    if (profileImages.length > 0 && !user.photo) {
+      user.photo = await copyProfileImage(user.id, profileImages[index % profileImages.length]);
+      await prisma.user.update({ where: { id: user.id }, data: { photo: user.photo } });
     }
 
     const role = roleForIndex(index);
-    const existingRole = await prisma.userRole.findUnique({
-      where: { userId_role: { userId: createdUser.id, role } },
-    });
-    if (!existingRole) {
-      await prisma.userRole.create({
-        data: { userId: createdUser.id, role },
-      });
-    }
+    await ensure('userRole', { userId: user.id, role }, { create: { userId: user.id, role } });
 
-    let representative = await prisma.representativeInfo.findFirst({
-      where: { userId: createdUser.id },
+    const representative = await ensure('representativeInfo', { userId: user.id }, {
+      create: { userId: user.id, region: location.province, whatsappNumber: source.phone, active: index < 8 },
     });
-    if (!representative) {
-      representative = await prisma.representativeInfo.create({
-        data: {
-          userId: createdUser.id,
-          region: location.province,
-          whatsappNumber: source.phone,
-          active: index < 8,
-        },
-      });
-    }
 
-    users.push(createdUser);
+    users.push(user);
     representatives.push(representative);
   }
+  return { users, representatives };
+}
 
+async function seedCategories() {
   const categories = new Map();
   for (const category of categorySeed) {
     const parentId = category.parentSlug ? categories.get(category.parentSlug).id : null;
-    const createdCategory = await prisma.category.upsert({
-      where: { slug: category.slug },
-      update: { name: category.name, parentId, isActive: true },
-      create: {
-        name: category.name,
-        slug: category.slug,
-        parentId,
-        isActive: true,
-      },
-    });
-    categories.set(category.slug, createdCategory);
+    const data = { name: category.name, parentId, isActive: true };
+    categories.set(
+      category.slug,
+      await ensure('category', { slug: category.slug }, { create: { ...data, slug: category.slug }, update: data }),
+    );
+  }
+  return categories;
+}
+
+async function seedListingDependents(listing, { index, seed, users, seller, approver, representative, location, approvedAt }) {
+  if (listing.contactVisibility === 'HIDE_SELLER') {
+    const link = { listingId: listing.id, representativeId: representative.id };
+    await ensure('listingRepresentative', link, { create: link });
   }
 
+  const feedback = { listingId: listing.id, userId: users[(index + 5) % users.length].id, comment: seed.feedbackComment };
+  await ensure('listingFeedback', feedback, { create: { ...feedback, statusAfter: 'APPROVED', rating: 4 + (index % 2) } });
+
+  await ensure('listingRenewToken', { listingId: listing.id }, {
+    create: {
+      listingId: listing.id,
+      token: `renew-${index + 1}-${listing.id}`,
+      expiresAt: addDays(runStart, 15 + index),
+      used: 0,
+    },
+  });
+
+  const searchPayload = {
+    title: listing.title,
+    description: listing.description,
+    price: seed.price,
+    category: seed.categorySlug,
+    location: locationLabel(location),
+    metadata: seed.metadata,
+  };
+  await ensure('searchIndex', { listingId: listing.id }, {
+    create: { listingId: listing.id, payload: searchPayload, version: 1 },
+    update: { payload: searchPayload },
+  });
+
+  await ensure('notification', { listingId: listing.id, triggerEvent: 'LISTING_APPROVED' }, {
+    create: {
+      title: `Listing approved: ${listing.title}`,
+      message: `Your listing for ${listing.title} is now visible to buyers in ${location.city}. Please keep the price and stock information up to date.`,
+      channel: index % 3 === 0 ? 'SYSTEM' : index % 3 === 1 ? 'EMAIL' : 'WHATSAPP',
+      targetType: 'USER',
+      senderId: approver.id,
+      listingId: listing.id,
+      sentAt: approvedAt,
+      triggerEvent: 'LISTING_APPROVED',
+      meta: { province: location.province, category: seed.categorySlug },
+      recipients: { create: [{ userId: seller.id, deliveredAt: approvedAt }] },
+    },
+  });
+
+  await ensure('auditLog', { listingId: listing.id, action: 'LISTING_APPROVED' }, {
+    create: {
+      actorId: approver.id,
+      listingId: listing.id,
+      action: 'LISTING_APPROVED',
+      details: { title: listing.title, category: seed.categorySlug, district: location.district },
+      ip: `10.10.0.${index + 10}`,
+    },
+  });
+
+  await ensure('jobRecord', { jobId: `search-sync-${index + 1}` }, {
+    create: {
+      queue: 'search-sync',
+      jobId: `search-sync-${index + 1}`,
+      name: 'syncListingToSearch',
+      payload: { listingId: listing.id, title: listing.title },
+      status: index < 18 ? 'PROCESSED' : 'ENQUEUED',
+      processedAt: index < 18 ? runStart : null,
+    },
+  });
+}
+
+async function seedListings({ categories, representatives, users, seedOwnerIds }) {
+  const approver = users[0];
   const listings = [];
   for (let index = 0; index < listingSeed.length; index += 1) {
     const seed = listingSeed[index];
     const seller = users[(index + 1) % users.length];
-    const approver = users[0];
-    const representative = representatives[index % representatives.length];
     const location = afghanLocations[index];
-    const approvedAt = new Date(Date.now() - index * 24 * 60 * 60 * 1000);
-    const expiresAt = new Date(Date.now() + (45 + index) * 24 * 60 * 60 * 1000);
+    const approvedAt = addDays(runStart, -index);
+    const data = {
+      title: seed.title,
+      description: seed.description,
+      price: seed.price.toFixed(2),
+      currency: 'AFN',
+      listingType: seed.listingType,
+      status: 'APPROVED',
+      contactVisibility: seed.contactVisibility ?? 'SHOW_SELLER',
+      userId: seller.id,
+      categoryId: categories.get(seed.categorySlug).id,
+      location: locationLabel(location),
+      address: locationAddress(location),
+      metadata: { ...seed.metadata, province: location.province, district: location.district, sellerCity: location.city },
+      approvedAt,
+      approvedById: approver.id,
+      ...lifecycle,
+    };
+    const listing = await ensure('listing', seedOwnedWhere('userId', seedOwnerIds, seed.title), { create: data, update: data });
 
-    const contactVisibility = seed.contactVisibility ?? 'SHOW_SELLER';
-
-    const listing = await prisma.listing.create({
-      data: {
-        title: seed.title,
-        description: seed.description,
-        price: seed.price.toFixed(2),
-        currency: 'AFN',
-        listingType: seed.listingType,
-        status: 'APPROVED',
-        contactVisibility,
-        userId: seller.id,
-        categoryId: categories.get(seed.categorySlug).id,
-        location: locationLabel(location),
-        address: locationAddress(location),
-        metadata: {
-          ...seed.metadata,
-          province: location.province,
-          district: location.district,
-          sellerCity: location.city,
-        },
-        approvedAt,
-        approvedById: approver.id,
-        expiresAt,
-      },
-    });
-
-    const listingImageUrl = await copyScopedImage('listings', listing.id, seed.imageFile);
-    await prisma.listingImage.create({
-      data: {
-        listingId: listing.id,
-        url: listingImageUrl,
-        position: 0,
-        alt: seed.title,
-      },
-    });
-
-    if (contactVisibility === 'HIDE_SELLER') {
-      await prisma.listingRepresentative.create({
-        data: {
-          listingId: listing.id,
-          representativeId: representative.id,
-        },
-      });
-    }
-
-    await prisma.listingFeedback.create({
-      data: {
-        listingId: listing.id,
-        userId: users[(index + 5) % users.length].id,
-        statusAfter: 'APPROVED',
-        rating: 4 + (index % 2),
-        comment: seed.feedbackComment,
-      },
-    });
-
-    await prisma.listingRenewToken.create({
-      data: {
-        listingId: listing.id,
-        token: `renew-${index + 1}-${listing.id}`,
-        expiresAt: new Date(Date.now() + (15 + index) * 24 * 60 * 60 * 1000),
-        used: 0,
-      },
-    });
-
-    await prisma.searchIndex.create({
-      data: {
-        listingId: listing.id,
-        payload: {
-          title: listing.title,
-          description: listing.description,
-          price: seed.price,
-          category: seed.categorySlug,
-          location: locationLabel(location),
-          metadata: seed.metadata,
-        },
-        version: 1,
-      },
-    });
-
-    const notification = await prisma.notification.create({
-      data: {
-        title: `Listing approved: ${listing.title}`,
-        message: `Your listing for ${listing.title} is now visible to buyers in ${location.city}. Please keep the price and stock information up to date.`,
-        channel: index % 3 === 0 ? 'SYSTEM' : index % 3 === 1 ? 'EMAIL' : 'WHATSAPP',
-        targetType: 'USER',
-        senderId: approver.id,
-        listingId: listing.id,
-        sentAt: approvedAt,
-        triggerEvent: 'LISTING_APPROVED',
-        meta: {
-          province: location.province,
-          category: seed.categorySlug,
-        },
-      },
-    });
-
-    await prisma.notificationRecipient.create({
-      data: {
-        notificationId: notification.id,
-        userId: seller.id,
-        deliveredAt: approvedAt,
-      },
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        actorId: approver.id,
-        listingId: listing.id,
-        action: 'LISTING_APPROVED',
-        details: {
-          title: listing.title,
-          category: seed.categorySlug,
-          district: location.district,
-        },
-        ip: `10.10.0.${index + 10}`,
-      },
-    });
-
-    await prisma.jobRecord.create({
-      data: {
-        queue: 'search-sync',
-        jobId: `search-sync-${index + 1}`,
-        name: 'syncListingToSearch',
-        payload: {
-          listingId: listing.id,
-          title: listing.title,
-        },
-        status: index < 18 ? 'PROCESSED' : 'ENQUEUED',
-        processedAt: index < 18 ? new Date() : null,
-      },
-    });
-
-    listings.push({
-      ...listing,
+    const imageUrl = await copyScopedImage('listings', listing.id, seed.imageFile);
+    await ensureCoverImage('listingImage', 'listingId', listing.id, imageUrl, seed.title);
+    await seedListingDependents(listing, {
+      index,
       seed,
+      users,
       seller,
+      approver,
+      representative: representatives[index % representatives.length],
       location,
-      imageUrl: listingImageUrl,
+      approvedAt,
     });
+    listings.push({ ...listing, seed, seller, location });
   }
+  return listings;
+}
 
-  for (let index = 0; index < listings.length; index += 1) {
-    const listing = listings[index];
-    const story = await prisma.story.create({
-      data: {
-        title: `Seller spotlight: ${listing.seed.title}`,
-        description: buildStoryDescription(listing.seller, listing.seed, listing.location),
-        userId: listing.seller.id,
-      },
-    });
-
-    const storyImageUrl = await copyScopedImage('stories', story.id, listing.seed.imageFile);
-    await prisma.storyImage.create({
-      data: {
-        storyId: story.id,
-        url: storyImageUrl,
-        position: 0,
-        alt: story.title,
-      },
-    });
+async function seedStories(listings, seedOwnerIds) {
+  for (const listing of listings) {
+    const title = `Seller spotlight: ${listing.seed.title}`;
+    const data = {
+      title,
+      description: buildStoryDescription(listing.seller, listing.seed, listing.location),
+      userId: listing.seller.id,
+      seededAt: lifecycle.seededAt,
+    };
+    const story = await ensure('story', seedOwnedWhere('userId', seedOwnerIds, title), { create: data, update: data });
+    const imageUrl = await copyScopedImage('stories', story.id, listing.seed.imageFile);
+    await ensureCoverImage('storyImage', 'storyId', story.id, imageUrl, title);
   }
+}
 
+async function seedBlogs(listings, users, seedOwnerIds) {
   for (let index = 0; index < blogSeed.length; index += 1) {
     const topic = blogSeed[index];
-    const author = users[index % users.length];
     const listing = listings[index % listings.length];
-    const blog = await prisma.blog.create({
-      data: {
-        title: topic.title,
-        content: buildBlogContent(topic, listing.seed, listing.location),
-        images: [],
-        likes: 12 + index,
-        shares: 2 + (index % 6),
-        likedBy: [users[(index + 1) % users.length].id, users[(index + 2) % users.length].id],
-        sharedBy: [users[(index + 3) % users.length].id],
-        authorId: author.id,
-        status: 'APPROVED',
-        expiresAt: new Date(Date.now() + (90 + index * 3) * 24 * 60 * 60 * 1000),
-        renewedAt: index % 5 === 0 ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) : null,
-      },
+    const data = {
+      title: topic.title,
+      content: buildBlogContent(topic, listing.seed, listing.location),
+      likes: 12 + index,
+      shares: 2 + (index % 6),
+      likedBy: [users[(index + 1) % users.length].id, users[(index + 2) % users.length].id],
+      sharedBy: [users[(index + 3) % users.length].id],
+      authorId: users[index % users.length].id,
+      status: 'APPROVED',
+      renewedAt: index % 5 === 0 ? addDays(runStart, -7) : null,
+      ...lifecycle,
+    };
+    const blog = await ensure('blog', seedOwnedWhere('authorId', seedOwnerIds, topic.title), {
+      create: { ...data, images: [] },
+      update: data,
     });
+    const imageUrl = await copyScopedImage('blogs', blog.id, topic.imageFile);
+    await prisma.blog.update({ where: { id: blog.id }, data: { images: [imageUrl] } });
 
-    const blogImageUrl = await copyScopedImage('blogs', blog.id, topic.imageFile);
-    await prisma.blog.update({
-      where: { id: blog.id },
-      data: { images: [blogImageUrl] },
-    });
-
-    await prisma.blogComment.create({
-      data: {
-        blogId: blog.id,
-        authorId: users[(index + 4) % users.length].id,
-        body: `Useful article. The advice about ${listing.seed.metadata.brand || listing.seed.categorySlug} listings is practical and matches what buyers ask during pickup in ${listing.location.city}.`,
-      },
-    });
+    const comment = {
+      blogId: blog.id,
+      authorId: users[(index + 4) % users.length].id,
+      body: `Useful article. The advice about ${listing.seed.metadata.brand || listing.seed.categorySlug} listings is practical and matches what buyers ask during pickup in ${listing.location.city}.`,
+    };
+    await ensure('blogComment', comment, { create: comment });
   }
+}
 
+async function seedContacts(users) {
   for (let index = 0; index < contactMessages.length; index += 1) {
     const user = users[index % users.length];
-    await prisma.contact.create({
-      data: {
+    const key = { email: user.email, message: contactMessages[index] };
+    await ensure('contact', key, {
+      create: {
+        ...key,
         name: user.fullName || `${user.firstName} ${user.lastName}`,
-        email: user.email,
-        subject:
-          index % 4 === 0
-            ? 'generalQuestion'
-            : index % 4 === 1
-              ? 'listingSupport'
-              : index % 4 === 2
-                ? 'accountIssue'
-                : 'partnershipInquiry',
+        subject: contactSubjects[index % contactSubjects.length],
         phone: user.phone,
-        message: contactMessages[index],
       },
     });
   }
+}
 
-  const placements = [
-    'HOME_PAGE_1ST',
-    'HOME_PAGE_2ND',
-    'HOME_PAGE_3RD',
-    'DETAIL_PAGE_1ST',
-    'DETAIL_PAGE_2ND',
-    'DETAIL_PAGE_SIDEBAR',
-  ];
-  const adCopy = [
-    { title: 'Find Your Next Phone in Kabul — Verified Sellers Only', body: 'Browse hundreds of checked smartphones from trusted sellers across Kabul. Same-day pickup available.' },
-    { title: 'Rent Office Space in Mazar-e-Sharif — No Agent Fees', body: 'Direct listings from property owners in Balkh province. Contact sellers instantly and arrange viewings.' },
-    { title: 'Sell Your Laptop Fast — Free Listing This Week', body: 'Post your used laptop or PC for free and reach buyers in Herat, Kabul, and Jalalabad within hours.' },
-    { title: 'Best Budget Smartphones Under 8,000 AFN', body: 'Discover quality used phones with verified condition reports. IMEI-checked, tested, and ready to pick up.' },
-    { title: 'Premium Furniture Deals — Kabul & Herat Delivery', body: 'Bedroom sets, office desks, and storage solutions from verified home sellers across major cities.' },
-    { title: 'Vehicle Listings Updated Daily — Buy or Rent in Afghanistan', body: 'SUVs, sedans, and motorbikes for sale or rent. Transparent pricing, no hidden costs.' },
-    { title: 'Authentic Afghan Clothing — Direct from Local Designers', body: 'Traditional and modern fashion pieces listed by verified Afghan tailors and boutiques.' },
-    { title: 'Books at Half Price — Students Welcome', body: 'Academic, professional, and general interest books from sellers near universities and schools.' },
-    { title: 'List Your Business Products — Reach 20,000+ Buyers', body: 'Join thousands of Afghan sellers who grew their reach with Marketplace listings.' },
-    { title: 'Electronics Trade-In Program — Upgrade for Less', body: 'Trade your old device toward a newer model. Participating sellers in Kabul, Herat, and Kunduz.' },
-    { title: 'Beauty & Skincare — Sealed Stock, Verified Brands', body: 'Discover genuine beauty products with expiry verification and brand authenticity guarantee.' },
-    { title: 'House for Sale in Parwan — Flexible Payment Terms', body: 'Well-maintained residential properties with clear documentation and negotiable payment plans.' },
-    { title: 'Post Your Job Ad — Hire Local Talent Across Provinces', body: 'Reach skilled professionals in your city or province. Listings go live within one business day.' },
-    { title: 'Audio Equipment Deals — Headphones, Speakers & More', body: 'Shop verified audio gear from trusted sellers. Tested and condition-rated before listing.' },
-    { title: 'Office Supplies Priced to Clear — Kabul Stock', body: 'Desks, chairs, and stationery from office liquidations. Contact sellers for bulk pricing.' },
-    { title: 'Gaming Laptops — Benchmarks Verified by Sellers', body: 'High-performance laptops with GPU/CPU specs confirmed. In-person testing available before purchase.' },
-    { title: 'Groceries & Daily Essentials — Local Supplier Listings', body: 'Connect directly with wholesalers and small suppliers in your province for regular orders.' },
-    { title: "Children's Clothing — New Season Stock in Kabul", body: 'Ages 1–14, sized and labeled. New and like-new condition from verified children\'s wear sellers.' },
-    { title: 'Camera & Photography Equipment — Ready to Shoot', body: 'DSLRs, mirrorless cameras, lenses, and accessories from photographers upgrading their kits.' },
-    { title: 'Register Your Shop — Free Premium Account for July', body: 'Get your business profile verified and listed across all major categories at no cost this month.' },
-  ];
-  for (let index = 0; index < 20; index += 1) {
-    const ad = adCopy[index % adCopy.length];
-    await prisma.ad.create({
-      data: {
+async function seedAds() {
+  // Matched by title and created only when missing: admins may have edited existing ads.
+  for (let index = 0; index < adCopy.length; index += 1) {
+    const ad = adCopy[index];
+    await ensure('ad', { title: ad.title }, {
+      create: {
         title: ad.title,
         body: ad.body,
         imageUrl: adImageUrls[index % adImageUrls.length],
@@ -1014,20 +907,23 @@ async function main() {
       },
     });
   }
+}
 
-  const hiddenSellerCount = listings.filter((l) => l.contactVisibility === 'HIDE_SELLER').length;
-  const showSellerCount = listings.length - hiddenSellerCount;
+async function main() {
+  console.log('Seeding curated marketplace data...');
+  const { users, representatives } = await seedUsers();
+  // Seed accounts are the users of the seed email list; only rows they own are refreshed.
+  const seedOwnerIds = users.map((user) => user.id);
+  const categories = await seedCategories();
+  const listings = await seedListings({ categories, representatives, users, seedOwnerIds });
+  await seedStories(listings, seedOwnerIds);
+  await seedBlogs(listings, users, seedOwnerIds);
+  await seedContacts(users);
+  await seedAds();
 
-  console.log('Seed summary:');
-  console.log(`  Users: ${users.length}`);
-  console.log(`  Categories: ${categorySeed.length}`);
-  console.log(`  Listings: ${listings.length} (${hiddenSellerCount} HIDE_SELLER / promoted, ${showSellerCount} SHOW_SELLER)`);
-  console.log(`  Stories: ${listings.length}`);
-  console.log(`  Blogs: ${blogSeed.length}`);
-  console.log(`  Contacts: ${contactMessages.length}`);
-  console.log(`  Ads: 20`);
-  console.log(`  Admin email: ${adminEmail}`);
-  console.log('  Seeded account passwords match SEED_USER_PASSWORD.');
+  console.log(`Seed summary (seededAt ${runStart.toISOString()}):`);
+  for (const line of tally.lines()) console.log(`  ${line}`);
+  console.log('  New seed accounts use SEED_USER_PASSWORD; existing accounts keep their password.');
 }
 
 main()

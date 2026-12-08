@@ -191,6 +191,7 @@ model Listing {
   approvedBy        User?                   @relation("ListingApprovedBy", fields: [approvedById], references: [id])
   expiresAt         DateTime?
   soldOrRentedAt    DateTime?
+  seededAt          DateTime? // null = real user content; seeded rows follow src/lib/seedRetention.js
   images            ListingImage[]
   representatives   ListingRepresentative[]
   feedbacks         ListingFeedback[]
@@ -205,6 +206,7 @@ model Listing {
   @@index([categoryId])
   @@index([location])
   @@index([expiresAt])
+  @@index([seededAt])
 }
 
 model ListingImage {
@@ -368,10 +370,12 @@ model Story {
   videoUrl    String?
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
+  seededAt    DateTime? // null = real user content; seeded rows follow src/lib/seedRetention.js
   images      StoryImage[]
 
   @@index([createdAt])
   @@index([userId])
+  @@index([seededAt])
 }
 
 model StoryImage {
@@ -402,6 +406,7 @@ model Blog {
   // Expiry: set when approved; daily job notifies owner and deletes when reached
   expiresAt DateTime?
   renewedAt DateTime?
+  seededAt  DateTime? // null = real user content; seeded rows follow src/lib/seedRetention.js
   author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
   authorId  String
   comments  BlogComment[]
@@ -410,6 +415,7 @@ model Blog {
   @@index([createdAt])
   @@index([status])
   @@index([expiresAt])
+  @@index([seededAt])
 }
 
 model BlogComment {
