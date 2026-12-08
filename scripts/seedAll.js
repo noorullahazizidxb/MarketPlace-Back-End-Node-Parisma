@@ -13,7 +13,8 @@ const backendRoot = process.cwd();
 const uploadsRoot = path.resolve(backendRoot, 'uploads');
 const listingImageDir = path.resolve(backendRoot, 'dummydata', 'images');
 const profileImageDir = path.resolve(backendRoot, 'dummydata', 'UserProfileImages');
-const defaultPassword = process.env.SEED_USER_PASSWORD || process.env.ADMIN_PASSWORD || 'MarketPlace@2026';
+// New seed accounts need a password from the environment; there is deliberately no built-in default.
+const seedUserPassword = process.env.SEED_USER_PASSWORD || process.env.ADMIN_PASSWORD;
 const adminEmail = process.env.ADMIN_EMAIL || 'admin@example.com';
 const adminPhone = process.env.ADMIN_PHONE || '+93700000001';
 
@@ -656,7 +657,8 @@ async function ensureCoverImage(model, ownerField, ownerId, url, alt) {
 }
 
 async function seedUsers() {
-  const passwordHash = await hashPassword(defaultPassword);
+  if (!seedUserPassword) throw new Error('Set SEED_USER_PASSWORD (or ADMIN_PASSWORD) before running the seed.');
+  const passwordHash = await hashPassword(seedUserPassword);
   const profileImages = await sortedFiles(profileImageDir);
   const users = [];
   const representatives = [];

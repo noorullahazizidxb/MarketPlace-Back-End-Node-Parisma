@@ -83,7 +83,7 @@ export const blogExpiryWorker = new Worker('blog-expiry', async (job) => {
       // Remove uploaded images from disk
       try {
         const { storage } = await import('../utils/storage.js');
-        storage.deleteDirectory(`uploads/blogs/${blog.id}`);
+        await storage.deleteDirectory(`uploads/blogs/${blog.id}`);
       } catch (e) {
         logger.warn({ err: e?.message, blogId: blog.id }, 'Failed to remove blog upload directory');
       }

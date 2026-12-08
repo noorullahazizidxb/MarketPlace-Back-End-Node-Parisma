@@ -24,7 +24,7 @@ export const contentCleanupWorker = new Worker('content-cleanup', async (job) =>
       for (const s of oldStories) {
         try { await prisma.storyImage.deleteMany({ where: { storyId: s.id } }); } catch (e) {}
         try { await prisma.story.delete({ where: { id: s.id } }); } catch (e) {}
-        try { const { storage } = await import('../utils/storage.js'); storage.deleteDirectory(`uploads/stories/${s.id}`); } catch (e) {}
+        try { const { storage } = await import('../utils/storage.js'); await storage.deleteDirectory(`uploads/stories/${s.id}`); } catch (e) {}
         logger.info({ storyId: s.id }, 'Content cleanup deleted story');
       }
     } catch (e) {
@@ -38,7 +38,7 @@ export const contentCleanupWorker = new Worker('content-cleanup', async (job) =>
       for (const b of oldBlogs) {
         try { await prisma.blogComment.deleteMany({ where: { blogId: b.id } }); } catch (e) {}
         try { await prisma.blog.delete({ where: { id: b.id } }); } catch (e) {}
-        try { const { storage } = await import('../utils/storage.js'); storage.deleteDirectory(`uploads/blogs/${b.id}`); } catch (e) {}
+        try { const { storage } = await import('../utils/storage.js'); await storage.deleteDirectory(`uploads/blogs/${b.id}`); } catch (e) {}
         logger.info({ blogId: b.id }, 'Content cleanup deleted blog');
       }
     } catch (e) {
