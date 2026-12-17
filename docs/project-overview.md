@@ -157,7 +157,8 @@ src/
 ├── schedulers/
 │   └── cron.js               Creates BullMQ repeatable/scheduled jobs on startup
 ├── search/
-│   └── elasticsearch.js      ES client, index init, suggest, search helpers
+│   ├── elasticsearch.js      ES client, index init, suggest, search helpers
+│   └── listingDocument.js    Listing search document (ES worker, reindex, SQL fallback hits)
 ├── notifications/            Notification creation helpers
 ├── websocket/
 │   └── socket.js             Socket.io init; `emitToApprovals()`, `emitToUser()`
@@ -262,7 +263,7 @@ All routes are prefixed with `/api`.
 
 | Method | Path | Auth | Description |
 | -------- | ------ | ------ | ------------- |
-| GET | `/` | – | List all APPROVED listings (public), supports `?q=` |
+| GET | `/` | – | List all APPROVED listings (public), supports `?q=` and `?hasLocation=true` (only listings with coordinates) |
 | GET | `/hidden` | – | List APPROVED listings with hidden seller contact |
 | GET | `/pending` | ✓ | List PENDING listings (admin) |
 | GET | `/for-approval` | ✓ | Real-time approval feed (WebSocket-backed) |
@@ -276,6 +277,8 @@ All routes are prefixed with `/api`.
 | POST | `/:id/approve` | ✓ Admin | Approve listing |
 | POST | `/:id/reject` | ✓ Admin | Reject listing |
 | DELETE | `/:id` | ✓ | Delete listing (owner or admin) |
+
+**Geolocation.** Create, PUT and PATCH accept optional `latitude` (-90..90) and `longitude` (-180..180) in WGS84 degrees, as numbers or numeric strings (multipart sends strings). Send both or neither, otherwise the request fails with 400 (`"latitude" and "longitude" must be provided together`). On PUT/PATCH, `null` or an empty string clears them (`latitude=&longitude=` lets a single multipart request unset both; omitting the fields leaves them unchanged). On create, an empty string counts as not provided and the listing is stored without coordinates. An empty string paired with a number fails the same both-or-neither check. `location` and `address` (max 191 characters, trimmed) stay the human-readable label. Every listing response, search hit and Elasticsearch document includes `latitude` and `longitude` (`null` when unset).
 
 ### Blogs — `/api/blogs`
 

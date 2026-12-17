@@ -2,24 +2,7 @@
 import { prisma } from '../src/config/prisma.js';
 import { getES } from '../src/search/elasticsearch.js';
 import { config } from '../src/config/index.js';
-
-async function transform(listing) {
-  return {
-    id: String(listing.id),
-    title: listing.title,
-    description: listing.description,
-    category: listing.category,
-    listingType: listing.listingType,
-    status: listing.status,
-    price: listing.price,
-    currency: listing.currency,
-    location: listing.location,
-    address: listing.address,
-    userId: String(listing.userId),
-    createdAt: listing.createdAt,
-    updatedAt: listing.updatedAt
-  };
-}
+import { toListingSearchDocument } from '../src/search/listingDocument.js';
 
 async function reindex() {
   if (!config.elastic.enabled) {
@@ -32,12 +15,12 @@ async function reindex() {
   console.log('Starting reindex to', index);
   let page = 0;
   while (true) {
-    const listings = await prisma.listing.findMany({ skip: page * pageSize, take: pageSize });
+    const listings = await prisma.listing.findMany({ skip: page * pageSize, take: pageSize, include: { category: true } });
     if (!listings || listings.length === 0) break;
     const body = [];
     for (const l of listings) {
       body.push({ index: { _index: index, _id: String(l.id) } });
-      body.push(await transform(l));
+      body.push(toListingSearchDocument(l));
     }
     const resp = await client.bulk({ refresh: true, body });
     if (resp.errors) {

@@ -260,6 +260,8 @@ Content-Type: application/json
   "currency": "USD",
   "location": "Kabul",
   "address": "Street 1, Near Market",
+  "latitude": 34.5553,
+  "longitude": 69.2075,
   "categoryId": 1,
   "contactVisibility": "SHOW_SELLER",
   "metadata": { "floor": 3, "furnished": true, "parking": "shared" },
@@ -268,6 +270,17 @@ Content-Type: application/json
     { "url": "/uploads/listings/1/img1.jpg", "alt": "kitchen view", "position": 0 },
     { "url": "/uploads/listings/1/img2.jpg", "alt": "living room", "position": 1 }
   ]
+}
+
+###
+# Listings - clear coordinates (send both as null; send both numbers to move the pin)
+PATCH {{host}}/listings/{{listingId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "latitude": null,
+  "longitude": null
 }
 
 ###

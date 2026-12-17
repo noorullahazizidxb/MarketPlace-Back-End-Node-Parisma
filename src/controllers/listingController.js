@@ -1,5 +1,5 @@
 import { listingService } from '../services/listingService.js';
-import { createListingSchema, approveListingSchema } from '../validation/listing.js';
+import { createListingSchema, approveListingSchema, listingLocationUpdateSchema } from '../validation/listing.js';
 import { logger } from '../utils/logger.js';
 import { prisma } from '../config/prisma.js';
 import { storage } from '../utils/storage.js';
@@ -64,7 +64,8 @@ export const listingController = {
       const q = String(req.query.q || '').trim().toLowerCase();
       const wantsAutocomplete = req.query.autocomplete === 'true' || req.query.autocomplete === '1';
       // Return all approved listings without pagination as requested
-      const listings = await prisma.listing.findMany({ where: { status: 'APPROVED' }, orderBy: { createdAt: 'desc' }, include: LISTING_FULL_INCLUDE });
+      const hasLocation = req.query.hasLocation === 'true' ? { latitude: { not: null }, longitude: { not: null } } : {};
+      const listings = await prisma.listing.findMany({ where: { status: 'APPROVED', ...hasLocation }, orderBy: { createdAt: 'desc' }, include: LISTING_FULL_INCLUDE });
       const withStats = enrichListingsWithStats(listings);
       if (!q) {
         return res.apiSuccess(withStats, 'OK', 200);
@@ -301,7 +302,8 @@ export const listingController = {
   async update(req, res) {
     try {
       const id = req.params.id;
-      const payload = { ...req.body };
+      const { error, value: payload } = listingLocationUpdateSchema.validate({ ...req.body });
+      if (error) return res.apiError(error.message, 400);
       // Parse JSON string fields
       for (const k of ['metadata', 'removeImages', 'images']) {
         if (typeof payload[k] === 'string') { try { payload[k] = JSON.parse(payload[k]); } catch (e) { } }
@@ -391,7 +393,8 @@ export const listingController = {
   async patch(req, res) {
     try {
       const id = req.params.id;
-      const payload = { ...req.body };
+      const { error, value: payload } = listingLocationUpdateSchema.validate({ ...req.body });
+      if (error) return res.apiError(error.message, 400);
       // Parse JSON string fields
       for (const k of ['metadata', 'removeImages', 'images']) {
         if (typeof payload[k] === 'string') { try { payload[k] = JSON.parse(payload[k]); } catch (e) { } }
