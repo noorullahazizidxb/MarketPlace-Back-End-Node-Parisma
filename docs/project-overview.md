@@ -278,7 +278,7 @@ All routes are prefixed with `/api`.
 | POST | `/:id/reject` | ✓ Admin | Reject listing |
 | DELETE | `/:id` | ✓ | Delete listing (owner or admin) |
 
-**Geolocation.** Create, PUT and PATCH accept optional `latitude` (-90..90) and `longitude` (-180..180) in WGS84 degrees, as numbers or numeric strings (multipart sends strings). Send both or neither, otherwise the request fails with 400 (`"latitude" and "longitude" must be provided together`). On PUT/PATCH, `{ "latitude": null, "longitude": null }` clears them, and an empty string counts as not provided. `location` and `address` (max 191 characters, trimmed) stay the human-readable label. Every listing response, search hit and Elasticsearch document includes `latitude` and `longitude` (`null` when unset).
+**Geolocation.** Create, PUT and PATCH accept optional `latitude` (-90..90) and `longitude` (-180..180) in WGS84 degrees, as numbers or numeric strings (multipart sends strings). Send both or neither, otherwise the request fails with 400 (`"latitude" and "longitude" must be provided together`). On PUT/PATCH, `null` or an empty string clears them (`latitude=&longitude=` lets a single multipart request unset both; omitting the fields leaves them unchanged). On create, an empty string counts as not provided and the listing is stored without coordinates. An empty string paired with a number fails the same both-or-neither check. `location` and `address` (max 191 characters, trimmed) stay the human-readable label. Every listing response, search hit and Elasticsearch document includes `latitude` and `longitude` (`null` when unset).
 
 ### Blogs — `/api/blogs`
 

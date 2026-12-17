@@ -48,15 +48,34 @@ test('non-numeric coordinates are rejected', () => {
 test('both-or-neither: one coordinate without the other is rejected', () => {
   assert.equal(validateCreate({ latitude: 34.5 }).error.message, PAIR_MESSAGE);
   assert.equal(validateCreate({ longitude: '69.2' }).error.message, PAIR_MESSAGE);
-  assert.equal(validateCreate({ latitude: '', longitude: 69.2 }).error.message, PAIR_MESSAGE);
   assert.equal(listingLocationUpdateSchema.validate({ latitude: 34.5, longitude: null }).error.message, PAIR_MESSAGE);
 });
 
-test('empty strings count as not provided', () => {
+test('an empty string paired with a number is rejected on create and update', () => {
+  for (const [latitude, longitude] of [['', 69.2], ['34.5', '']]) {
+    assert.equal(validateCreate({ latitude, longitude }).error.message, PAIR_MESSAGE);
+    assert.equal(listingLocationUpdateSchema.validate({ latitude, longitude }).error.message, PAIR_MESSAGE);
+  }
+});
+
+test('create treats empty strings as not provided', () => {
   const { error, value } = validateCreate({ latitude: '', longitude: '' });
   assert.equal(error, undefined);
   assert.equal('latitude' in value, false);
   assert.equal('longitude' in value, false);
+});
+
+test('update treats empty strings as clear so one multipart request can unset both', () => {
+  const { error, value } = listingLocationUpdateSchema.validate({ title: 'Updated', latitude: '', longitude: '' });
+  assert.equal(error, undefined);
+  assert.deepEqual(value, { title: 'Updated', latitude: null, longitude: null });
+});
+
+test('update accepts null and empty string mixed to clear both', () => {
+  const { error, value } = listingLocationUpdateSchema.validate({ latitude: null, longitude: '' });
+  assert.equal(error, undefined);
+  assert.deepEqual(value, { latitude: null, longitude: null });
+  assert.equal(listingLocationUpdateSchema.validate({ longitude: '' }).error.message, PAIR_MESSAGE);
 });
 
 test('update accepts null for both coordinates to clear them, but not for one alone', () => {
