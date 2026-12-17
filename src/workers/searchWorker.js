@@ -2,6 +2,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { Worker, QueueEvents } = require('bullmq');
 import { getES } from '../search/elasticsearch.js';
+import { toListingSearchDocument } from '../search/listingDocument.js';
 import { config } from '../config/index.js';
 import IORedis from 'ioredis';
 import { prisma } from '../config/prisma.js';
@@ -20,23 +21,7 @@ export const searchWorker = new Worker('search-index', async (job) => {
   }
 
   const client = getES();
-  const payload = {
-    id: listing.id,
-    title: listing.title,
-    description: listing.description,
-    category: listing.category?.slug ?? null,
-    listingType: listing.listingType,
-    status: listing.status,
-    price: Number(listing.price),
-    currency: listing.currency,
-    location: listing.location,
-    address: listing.address,
-    userId: listing.userId,
-    createdAt: listing.createdAt,
-    updatedAt: listing.updatedAt
-  };
-
-  await client.index({ index: indexName, id: listing.id, document: payload });
+  await client.index({ index: indexName, id: listing.id, document: toListingSearchDocument(listing) });
   await client.indices.refresh({ index: indexName });
   logger.info({ listingId }, 'Indexed listing into Elasticsearch');
 }, { connection });

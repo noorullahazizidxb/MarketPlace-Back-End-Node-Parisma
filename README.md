@@ -13,7 +13,7 @@ REST and realtime API for the Afghanistan marketplace: listings, moderation, rep
 
 Route wiring and the symbols to open first are in [docs/feature-graph.md](docs/feature-graph.md).
 
-- Listings, images, renewal, and feedback
+- Listings, images, renewal, and feedback; optional `latitude`/`longitude` per listing for maps (see [docs/project-overview.md](docs/project-overview.md#listings--apilistings))
 - Categories, representatives, users, and roles
 - Auth, search, blogs, ads, stories, and contacts
 - Admin reports and approval events over Socket.io

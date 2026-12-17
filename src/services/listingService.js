@@ -26,6 +26,8 @@ export const listingService = {
       category: { connect: { id: payload.categoryId } },
       location: payload.location || null,
       address: payload.address || null,
+      latitude: payload.latitude ?? null,
+      longitude: payload.longitude ?? null,
       metadata: payload.metadata !== undefined ? payload.metadata : undefined,
       expiresAt: expiresAt
     };

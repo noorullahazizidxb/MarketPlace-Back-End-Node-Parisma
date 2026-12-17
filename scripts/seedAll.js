@@ -27,26 +27,26 @@ const tally = createSeedTally();
 const ensure = createEnsure(prisma, tally);
 
 const afghanLocations = [
-  { province: 'Kabul', city: 'Kabul', district: 'Wazir Akbar Khan', addressLine: 'House 22, Street 14' },
-  { province: 'Kabul', city: 'Kabul', district: 'Karte Seh', addressLine: 'Apartment 12, Street 3' },
-  { province: 'Herat', city: 'Herat', district: 'District 2', addressLine: 'Shop 7, Ansari Square' },
-  { province: 'Balkh', city: 'Mazar-e-Sharif', district: 'Police District 3', addressLine: 'Store 18, Mawlana Jalaluddin Balkhi Road' },
-  { province: 'Kandahar', city: 'Kandahar', district: 'District 1', addressLine: 'House 46, Aino Mina Block C' },
-  { province: 'Nangarhar', city: 'Jalalabad', district: 'Behsud', addressLine: 'Shop 9, University Road' },
-  { province: 'Kunduz', city: 'Kunduz', district: 'Central Kunduz', addressLine: 'House 11, Khan Abad Road' },
-  { province: 'Bamyan', city: 'Bamyan', district: 'Central Bamyan', addressLine: 'Shop 4, New City Road' },
-  { province: 'Ghazni', city: 'Ghazni', district: 'District 1', addressLine: 'Store 3, Sultan Mahmud Road' },
-  { province: 'Baghlan', city: 'Pul-e Khumri', district: 'Central Pul-e Khumri', addressLine: 'Warehouse 2, Industrial Park Road' },
-  { province: 'Badakhshan', city: 'Fayzabad', district: 'District 1', addressLine: 'House 17, River View Road' },
-  { province: 'Takhar', city: 'Taloqan', district: 'District 2', addressLine: 'Shop 6, Khwaja Ghar Street' },
-  { province: 'Samangan', city: 'Aybak', district: 'Central Aybak', addressLine: 'House 5, Old Bazaar Lane' },
-  { province: 'Laghman', city: 'Mehtarlam', district: 'District 1', addressLine: 'Store 20, Mehtarlam Main Road' },
-  { province: 'Khost', city: 'Khost', district: 'District 2', addressLine: 'House 28, Shamal Road' },
-  { province: 'Paktia', city: 'Gardez', district: 'District 1', addressLine: 'Shop 14, Gardez Bazaar' },
-  { province: 'Helmand', city: 'Lashkar Gah', district: 'District 1', addressLine: 'House 31, Bost University Road' },
-  { province: 'Faryab', city: 'Maimana', district: 'District 2', addressLine: 'Shop 12, Andkhoy Street' },
-  { province: 'Daykundi', city: 'Nili', district: 'Central Nili', addressLine: 'House 8, New Market Road' },
-  { province: 'Parwan', city: 'Charikar', district: 'District 3', addressLine: 'Store 16, Kohdaman Road' },
+  { province: 'Kabul', city: 'Kabul', district: 'Wazir Akbar Khan', addressLine: 'House 22, Street 14', latitude: 34.5362, longitude: 69.1901 },
+  { province: 'Kabul', city: 'Kabul', district: 'Karte Seh', addressLine: 'Apartment 12, Street 3', latitude: 34.4936, longitude: 69.1366 },
+  { province: 'Herat', city: 'Herat', district: 'District 2', addressLine: 'Shop 7, Ansari Square', latitude: 34.3482, longitude: 62.1997 },
+  { province: 'Balkh', city: 'Mazar-e-Sharif', district: 'Police District 3', addressLine: 'Store 18, Mawlana Jalaluddin Balkhi Road', latitude: 36.7090, longitude: 67.1109 },
+  { province: 'Kandahar', city: 'Kandahar', district: 'District 1', addressLine: 'House 46, Aino Mina Block C', latitude: 31.6211, longitude: 65.7601 },
+  { province: 'Nangarhar', city: 'Jalalabad', district: 'Behsud', addressLine: 'Shop 9, University Road', latitude: 34.4380, longitude: 70.4290 },
+  { province: 'Kunduz', city: 'Kunduz', district: 'Central Kunduz', addressLine: 'House 11, Khan Abad Road', latitude: 36.7286, longitude: 68.8681 },
+  { province: 'Bamyan', city: 'Bamyan', district: 'Central Bamyan', addressLine: 'Shop 4, New City Road', latitude: 34.8215, longitude: 67.8270 },
+  { province: 'Ghazni', city: 'Ghazni', district: 'District 1', addressLine: 'Store 3, Sultan Mahmud Road', latitude: 33.5536, longitude: 68.4269 },
+  { province: 'Baghlan', city: 'Pul-e Khumri', district: 'Central Pul-e Khumri', addressLine: 'Warehouse 2, Industrial Park Road', latitude: 35.9446, longitude: 68.7151 },
+  { province: 'Badakhshan', city: 'Fayzabad', district: 'District 1', addressLine: 'House 17, River View Road', latitude: 37.1166, longitude: 70.5800 },
+  { province: 'Takhar', city: 'Taloqan', district: 'District 2', addressLine: 'Shop 6, Khwaja Ghar Street', latitude: 36.7361, longitude: 69.5345 },
+  { province: 'Samangan', city: 'Aybak', district: 'Central Aybak', addressLine: 'House 5, Old Bazaar Lane', latitude: 36.2649, longitude: 68.0155 },
+  { province: 'Laghman', city: 'Mehtarlam', district: 'District 1', addressLine: 'Store 20, Mehtarlam Main Road', latitude: 34.6714, longitude: 70.2094 },
+  { province: 'Khost', city: 'Khost', district: 'District 2', addressLine: 'House 28, Shamal Road', latitude: 33.3395, longitude: 69.9204 },
+  { province: 'Paktia', city: 'Gardez', district: 'District 1', addressLine: 'Shop 14, Gardez Bazaar', latitude: 33.5974, longitude: 69.2259 },
+  { province: 'Helmand', city: 'Lashkar Gah', district: 'District 1', addressLine: 'House 31, Bost University Road', latitude: 31.5938, longitude: 64.3716 },
+  { province: 'Faryab', city: 'Maimana', district: 'District 2', addressLine: 'Shop 12, Andkhoy Street', latitude: 35.9216, longitude: 64.7836 },
+  { province: 'Daykundi', city: 'Nili', district: 'Central Nili', addressLine: 'House 8, New Market Road', latitude: 33.7218, longitude: 66.1302 },
+  { province: 'Parwan', city: 'Charikar', district: 'District 3', addressLine: 'Store 16, Kohdaman Road', latitude: 35.0136, longitude: 69.1714 },
 ];
 
 const userSeed = [
@@ -812,7 +812,9 @@ async function seedListings({ categories, representatives, users, seedOwnerIds }
       approvedById: approver.id,
       ...lifecycle,
     };
-    const listing = await ensure('listing', seedOwnedWhere('userId', seedOwnerIds, seed.title), { create: data, update: data });
+    // Coordinates are only written when the seed creates the row, so reseeding never backfills existing environments.
+    const coordinates = { latitude: location.latitude, longitude: location.longitude };
+    const listing = await ensure('listing', seedOwnedWhere('userId', seedOwnerIds, seed.title), { create: { ...data, ...coordinates }, update: data });
 
     const imageUrl = await copyScopedImage('listings', listing.id, seed.imageFile);
     await ensureCoverImage('listingImage', 'listingId', listing.id, imageUrl, seed.title);

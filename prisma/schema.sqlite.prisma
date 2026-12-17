@@ -185,6 +185,8 @@ model Listing {
   categoryId        Int
   location          String?
   address           String?
+  latitude          Float? // WGS84 degrees; set together with longitude
+  longitude         Float?
   metadata          Json?
   approvedAt        DateTime?
   approvedById      String?

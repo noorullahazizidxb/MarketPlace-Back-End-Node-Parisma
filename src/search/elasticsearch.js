@@ -57,6 +57,8 @@ export async function initSearch() {
           currency: { type: 'keyword' },
           location: { type: 'text' },
           address: { type: 'text' },
+          latitude: { type: 'double' },
+          longitude: { type: 'double' },
           userId: { type: 'keyword' },
           createdAt: { type: 'date' },
           updatedAt: { type: 'date' }

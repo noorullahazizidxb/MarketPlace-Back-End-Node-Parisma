@@ -1,6 +1,7 @@
 import { getES } from '../search/elasticsearch.js';
 import { config } from '../config/index.js';
 import { prisma } from '../config/prisma.js';
+import { toListingSearchDocument } from '../search/listingDocument.js';
 
 export const searchService = {
   async search(params) {
@@ -39,20 +40,7 @@ export const searchService = {
 
       return {
         total,
-        hits: listings.map((listing) => ({
-          id: listing.id,
-          title: listing.title,
-          description: listing.description,
-          category: listing.category?.slug || null,
-          listingType: listing.listingType,
-          status: listing.status,
-          price: Number(listing.price),
-          currency: listing.currency,
-          location: listing.location,
-          createdAt: listing.createdAt,
-          updatedAt: listing.updatedAt,
-          images: listing.images,
-        }))
+        hits: listings.map((listing) => ({ ...toListingSearchDocument(listing), images: listing.images }))
       };
     }
 
